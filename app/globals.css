@@ -1,0 +1,26 @@
+@import "tailwindcss";
+
+:root {
+  --background: #030712;
+  --foreground: #f9fafb;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+}
+
+/* Quill editor dark mode fix */
+.ql-toolbar {
+  background: #1f2937 !important;
+  border-color: #374151 !important;
+}
+.ql-container {
+  border-color: #374151 !important;
+  min-height: 180px;
+}
+.ql-editor {
+  min-height: 180px;
+  background: white;
+  color: #111827;
+}

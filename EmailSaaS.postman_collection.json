@@ -1,0 +1,191 @@
+{
+  "info": {
+    "name": "EmailSaaS API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://localhost:3000" },
+    { "key": "cookie", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Register",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/api/auth/register",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"John Doe\",\n  \"email\": \"john@acme.com\",\n  \"password\": \"password123\",\n  \"tenantId\": \"acme\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Login (NextAuth)",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/api/auth/callback/credentials",
+            "header": [{ "key": "Content-Type", "value": "application/x-www-form-urlencoded" }],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                { "key": "email", "value": "john@acme.com" },
+                { "key": "password", "value": "password123" },
+                { "key": "csrfToken", "value": "{{csrf_token}}" }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Campaigns",
+      "item": [
+        {
+          "name": "List Campaigns",
+          "request": { "method": "GET", "url": "{{base_url}}/api/campaigns", "header": [{ "key": "Cookie", "value": "{{cookie}}" }] }
+        },
+        {
+          "name": "Create Campaign",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/api/campaigns",
+            "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Cookie", "value": "{{cookie}}" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Summer Sale\",\n  \"subject\": \"Big Sale!\",\n  \"body\": \"<h1>Hello {{name}}</h1><p>Check our sale!</p>\",\n  \"senderName\": \"Acme Corp\",\n  \"senderEmail\": \"hello@acme.com\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Create Scheduled Campaign",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/api/campaigns",
+            "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Cookie", "value": "{{cookie}}" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Scheduled Campaign\",\n  \"subject\": \"Coming Soon!\",\n  \"body\": \"<p>Hello {{name}}, stay tuned!</p>\",\n  \"senderName\": \"Acme Corp\",\n  \"senderEmail\": \"hello@acme.com\",\n  \"scheduledAt\": \"2025-12-01T10:00:00.000Z\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Update Campaign",
+          "request": {
+            "method": "PATCH",
+            "url": "{{base_url}}/api/campaigns/:id",
+            "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Cookie", "value": "{{cookie}}" }],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Updated Name\"\n}" }
+          }
+        },
+        {
+          "name": "Delete Campaign",
+          "request": { "method": "DELETE", "url": "{{base_url}}/api/campaigns/:id", "header": [{ "key": "Cookie", "value": "{{cookie}}" }] }
+        }
+      ]
+    },
+    {
+      "name": "Contacts",
+      "item": [
+        {
+          "name": "List Contacts",
+          "request": { "method": "GET", "url": "{{base_url}}/api/contacts?page=1&limit=50", "header": [{ "key": "Cookie", "value": "{{cookie}}" }] }
+        },
+        {
+          "name": "Add Contact",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/api/contacts",
+            "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Cookie", "value": "{{cookie}}" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"user@example.com\",\n  \"name\": \"Jane Doe\",\n  \"customFields\": { \"company\": \"Acme\", \"plan\": \"pro\" }\n}" }
+          }
+        },
+        {
+          "name": "Import CSV",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/api/contacts/import",
+            "header": [{ "key": "Cookie", "value": "{{cookie}}" }],
+            "body": { "mode": "formdata", "formdata": [{ "key": "file", "type": "file", "src": "/path/to/contacts.csv" }] }
+          }
+        },
+        {
+          "name": "Delete Contact",
+          "request": { "method": "DELETE", "url": "{{base_url}}/api/contacts/:id", "header": [{ "key": "Cookie", "value": "{{cookie}}" }] }
+        }
+      ]
+    },
+    {
+      "name": "Logs",
+      "item": [
+        {
+          "name": "Email Logs",
+          "request": { "method": "GET", "url": "{{base_url}}/api/logs/email?page=1", "header": [{ "key": "Cookie", "value": "{{cookie}}" }] }
+        },
+        {
+          "name": "Email Logs by Campaign",
+          "request": { "method": "GET", "url": "{{base_url}}/api/logs/email?campaignId=:campaignId", "header": [{ "key": "Cookie", "value": "{{cookie}}" }] }
+        },
+        {
+          "name": "Webhook Logs",
+          "request": { "method": "GET", "url": "{{base_url}}/api/logs/webhook?page=1", "header": [{ "key": "Cookie", "value": "{{cookie}}" }] }
+        }
+      ]
+    },
+    {
+      "name": "Settings",
+      "item": [
+        {
+          "name": "Get Settings",
+          "request": { "method": "GET", "url": "{{base_url}}/api/settings", "header": [{ "key": "Cookie", "value": "{{cookie}}" }] }
+        },
+        {
+          "name": "Update Settings",
+          "request": {
+            "method": "PUT",
+            "url": "{{base_url}}/api/settings",
+            "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Cookie", "value": "{{cookie}}" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emailProvider\": \"ses\",\n  \"webhookUrl\": \"https://your-crm.com/webhook\",\n  \"webhookSecret\": \"my-secret\",\n  \"awsRegion\": \"us-east-1\",\n  \"awsAccessKeyId\": \"AKIA...\",\n  \"awsSecretAccessKey\": \"secret\",\n  \"dailySendLimit\": 10000\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Webhooks",
+      "item": [
+        {
+          "name": "Test Webhook",
+          "request": { "method": "POST", "url": "{{base_url}}/api/webhooks/test", "header": [{ "key": "Cookie", "value": "{{cookie}}" }] }
+        }
+      ]
+    },
+    {
+      "name": "Analytics",
+      "item": [
+        {
+          "name": "Get Analytics",
+          "request": { "method": "GET", "url": "{{base_url}}/api/analytics", "header": [{ "key": "Cookie", "value": "{{cookie}}" }] }
+        }
+      ]
+    },
+    {
+      "name": "Google Sheets",
+      "item": [
+        {
+          "name": "List Spreadsheets",
+          "request": { "method": "GET", "url": "{{base_url}}/api/google/sheets", "header": [{ "key": "Cookie", "value": "{{cookie}}" }] }
+        },
+        {
+          "name": "Get Sheet Data",
+          "request": { "method": "GET", "url": "{{base_url}}/api/google/sheets?spreadsheetId=:id&range=Sheet1", "header": [{ "key": "Cookie", "value": "{{cookie}}" }] }
+        }
+      ]
+    }
+  ]
+}
