@@ -19,6 +19,8 @@ const STATUS_COLORS: Record<string, string> = {
   draft: "bg-gray-500/20 text-gray-400",
 };
 
+interface SenderEmail { _id: string; name: string; email: string; }
+
 const EMPTY = { name: "", subject: "", body: "", senderName: "", senderEmail: "", scheduledAt: "" };
 
 export default function CampaignsPage() {
@@ -29,6 +31,11 @@ export default function CampaignsPage() {
   const [editId, setEditId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [senderEmails, setSenderEmails] = useState<SenderEmail[]>([]);
+
+  useEffect(() => {
+    axios.get("/api/sender-emails").then((r) => setSenderEmails(r.data));
+  }, []);
 
   const load = () => axios.get("/api/campaigns").then((r) => setCampaigns(r.data)).finally(() => setLoading(false));
   useEffect(() => { load(); }, []);
@@ -123,8 +130,8 @@ export default function CampaignsPage() {
               {[
                 { label: "Campaign Name", key: "name", placeholder: "Summer Sale 2024" },
                 { label: "Subject Line", key: "subject", placeholder: "Don't miss our biggest sale!" },
-                { label: "Sender Name", key: "senderName", placeholder: "Your Company" },
-                { label: "Sender Email", key: "senderEmail", placeholder: "hello@company.com" },
+                { label: "Campaign Name", key: "name", placeholder: "Summer Sale 2024" },
+                { label: "Subject Line", key: "subject", placeholder: "Don't miss our biggest sale!" },
               ].map(({ label, key, placeholder }) => (
                 <div key={key}>
                   <label className="block text-sm font-medium text-gray-300 mb-1.5">{label}</label>
@@ -135,6 +142,34 @@ export default function CampaignsPage() {
                   />
                 </div>
               ))}
+              <div>
+                <label className="block text-sm font-medium text-gray-300 mb-1.5">From (Sender)</label>
+                {senderEmails.length > 0 ? (
+                  <select
+                    value={`${form.senderName}||${form.senderEmail}`}
+                    onChange={(e) => {
+                      const [name, email] = e.target.value.split("||");
+                      setForm({ ...form, senderName: name, senderEmail: email });
+                    }}
+                    className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2.5 text-white focus:outline-none focus:border-indigo-500"
+                  >
+                    <option value="||">-- Select sender --</option>
+                    {senderEmails.map((s) => (
+                      <option key={s._id} value={`${s.name}||${s.email}`}>{s.name} &lt;{s.email}&gt;</option>
+                    ))}
+                  </select>
+                ) : (
+                  <div className="space-y-2">
+                    <input value={form.senderName} placeholder="Sender Name"
+                      onChange={(e) => setForm({ ...form, senderName: e.target.value })}
+                      className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2.5 text-white placeholder-gray-500 focus:outline-none focus:border-indigo-500" />
+                    <input value={form.senderEmail} placeholder="Sender Email"
+                      onChange={(e) => setForm({ ...form, senderEmail: e.target.value })}
+                      className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2.5 text-white placeholder-gray-500 focus:outline-none focus:border-indigo-500" />
+                    <p className="text-xs text-gray-500">Add sender emails in <a href="/settings" className="text-indigo-400 underline">Settings</a> for a dropdown.</p>
+                  </div>
+                )}
+              </div>
               <div>
                 <label className="block text-sm font-medium text-gray-300 mb-1.5">Schedule (optional)</label>
                 <input

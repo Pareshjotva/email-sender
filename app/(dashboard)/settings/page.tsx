@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import axios from "axios";
-import { Save, TestTube, ExternalLink, Send } from "lucide-react";
+import { Save, TestTube, ExternalLink, Send, Plus, Trash2 } from "lucide-react";
 
 interface Settings {
   emailProvider: string; webhookUrl: string; webhookSecret: string;
@@ -98,6 +98,8 @@ export default function SettingsPage() {
       {/* SMTP */}
       <SmtpSection settings={settings} setSettings={setSettings} field={field} />
 
+      <SenderEmailsSection />
+
       {/* Webhook */}
       <section className="bg-gray-900 border border-gray-800 rounded-xl p-6 space-y-4">
         <h2 className="text-white font-semibold">Webhook Configuration</h2>
@@ -182,6 +184,69 @@ function SmtpSection({ settings, setSettings, field }: { settings: any; setSetti
             msg.type === "success" ? "bg-green-500/10 border-green-500/30 text-green-400" : "bg-red-500/10 border-red-500/30 text-red-400"
           }`}>{msg.text}</div>
         )}
+      </div>
+    </section>
+  );
+}
+
+function SenderEmailsSection() {
+  const [list, setList] = useState<{ _id: string; name: string; email: string }[]>([]);
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [adding, setAdding] = useState(false);
+  const [msg, setMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
+
+  useEffect(() => {
+    axios.get("/api/sender-emails").then((r) => setList(r.data));
+  }, []);
+
+  async function handleAdd() {
+    if (!name || !email) return;
+    setAdding(true); setMsg(null);
+    try {
+      const res = await axios.post("/api/sender-emails", { name, email });
+      setList((l) => [res.data, ...l]);
+      setName(""); setEmail("");
+      setMsg({ type: "success", text: "Sender email added" });
+    } catch (err: any) {
+      setMsg({ type: "error", text: err.response?.data?.error || "Failed to add" });
+    } finally { setAdding(false); }
+  }
+
+  async function handleDelete(id: string) {
+    await axios.delete("/api/sender-emails", { data: { id } });
+    setList((l) => l.filter((s) => s._id !== id));
+  }
+
+  return (
+    <section className="bg-gray-900 border border-gray-800 rounded-xl p-6 space-y-4">
+      <h2 className="text-white font-semibold">Sender Email Addresses</h2>
+      <p className="text-gray-400 text-sm">Add multiple sender emails to use in campaigns.</p>
+      <div className="flex gap-2">
+        <input placeholder="Name" value={name} onChange={(e) => setName(e.target.value)}
+          className="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-4 py-2.5 text-white placeholder-gray-500 focus:outline-none focus:border-indigo-500" />
+        <input placeholder="email@example.com" value={email} onChange={(e) => setEmail(e.target.value)}
+          className="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-4 py-2.5 text-white placeholder-gray-500 focus:outline-none focus:border-indigo-500" />
+        <button onClick={handleAdd} disabled={adding || !name || !email}
+          className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white px-4 py-2.5 rounded-lg text-sm font-medium transition-colors whitespace-nowrap">
+          <Plus className="w-4 h-4" /> Add
+        </button>
+      </div>
+      {msg && (
+        <div className={`rounded-lg p-3 text-sm border ${
+          msg.type === "success" ? "bg-green-500/10 border-green-500/30 text-green-400" : "bg-red-500/10 border-red-500/30 text-red-400"
+        }`}>{msg.text}</div>
+      )}
+      <div className="space-y-2">
+        {list.map((s) => (
+          <div key={s._id} className="flex items-center justify-between bg-gray-800 rounded-lg px-4 py-2.5">
+            <span className="text-white text-sm">{s.name} <span className="text-gray-400">&lt;{s.email}&gt;</span></span>
+            <button onClick={() => handleDelete(s._id)} className="text-gray-500 hover:text-red-400 transition-colors">
+              <Trash2 className="w-4 h-4" />
+            </button>
+          </div>
+        ))}
+        {list.length === 0 && <p className="text-gray-500 text-sm">No sender emails added yet.</p>}
       </div>
     </section>
   );
