@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import axios from "axios";
-import { Save, TestTube, ExternalLink } from "lucide-react";
+import { Save, TestTube, ExternalLink, Send } from "lucide-react";
 
 interface Settings {
   emailProvider: string; webhookUrl: string; webhookSecret: string;
@@ -96,18 +96,7 @@ export default function SettingsPage() {
       </section>
 
       {/* SMTP */}
-      <section className="bg-gray-900 border border-gray-800 rounded-xl p-6 space-y-4">
-        <h2 className="text-white font-semibold">SMTP Fallback</h2>
-        {field("SMTP Host", "smtpHost", "text", "smtp.gmail.com")}
-        {field("SMTP Port", "smtpPort", "number", "587")}
-        {field("SMTP User", "smtpUser", "email", "you@gmail.com")}
-        <div>
-          <label className="block text-sm font-medium text-gray-300 mb-1.5">SMTP Password</label>
-          <input type="password" placeholder="Leave blank to keep existing"
-            onChange={(e) => setSettings({ ...settings, smtpPass: e.target.value } as any)}
-            className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2.5 text-white placeholder-gray-500 focus:outline-none focus:border-indigo-500" />
-        </div>
-      </section>
+      <SmtpSection settings={settings} setSettings={setSettings} field={field} />
 
       {/* Webhook */}
       <section className="bg-gray-900 border border-gray-800 rounded-xl p-6 space-y-4">
@@ -139,5 +128,61 @@ export default function SettingsPage() {
         <Save className="w-4 h-4" /> {saving ? "Saving..." : "Save Settings"}
       </button>
     </div>
+  );
+}
+
+function SmtpSection({ settings, setSettings, field }: { settings: any; setSettings: any; field: any }) {
+  const [testEmail, setTestEmail] = useState("");
+  const [smtpPass, setSmtpPass] = useState("");
+  const [testing, setTesting] = useState(false);
+  const [msg, setMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
+
+  async function handleTest() {
+    if (!testEmail) return;
+    setTesting(true); setMsg(null);
+    try {
+      const payload: any = { testEmail };
+      if (settings.smtpHost) payload.smtpHost = settings.smtpHost;
+      if (settings.smtpPort) payload.smtpPort = Number(settings.smtpPort);
+      if (settings.smtpUser) payload.smtpUser = settings.smtpUser;
+      if (smtpPass) payload.smtpPass = smtpPass;
+      const res = await axios.post("/api/settings/test-smtp", payload);
+      setMsg({ type: "success", text: res.data.message });
+    } catch (err: any) {
+      setMsg({ type: "error", text: err.response?.data?.error || "Test failed" });
+    } finally { setTesting(false); }
+  }
+
+  return (
+    <section className="bg-gray-900 border border-gray-800 rounded-xl p-6 space-y-4">
+      <h2 className="text-white font-semibold">SMTP Configuration</h2>
+      {field("SMTP Host", "smtpHost", "text", "smtp.gmail.com")}
+      {field("SMTP Port", "smtpPort", "number", "587")}
+      {field("SMTP User", "smtpUser", "email", "you@gmail.com")}
+      <div>
+        <label className="block text-sm font-medium text-gray-300 mb-1.5">SMTP Password</label>
+        <input type="password" placeholder="Leave blank to keep existing" value={smtpPass}
+          onChange={(e) => { setSmtpPass(e.target.value); setSettings((s: any) => ({ ...s, smtpPass: e.target.value })); }}
+          className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2.5 text-white placeholder-gray-500 focus:outline-none focus:border-indigo-500" />
+      </div>
+
+      <div className="border-t border-gray-700 pt-4 space-y-3">
+        <p className="text-sm font-medium text-gray-300">Test SMTP Connection</p>
+        <div className="flex gap-2">
+          <input type="email" placeholder="Send test email to..." value={testEmail}
+            onChange={(e) => setTestEmail(e.target.value)}
+            className="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-4 py-2.5 text-white placeholder-gray-500 focus:outline-none focus:border-indigo-500" />
+          <button onClick={handleTest} disabled={testing || !testEmail}
+            className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white px-4 py-2.5 rounded-lg text-sm font-medium transition-colors whitespace-nowrap">
+            <Send className="w-4 h-4" /> {testing ? "Sending..." : "Send Test"}
+          </button>
+        </div>
+        {msg && (
+          <div className={`rounded-lg p-3 text-sm border ${
+            msg.type === "success" ? "bg-green-500/10 border-green-500/30 text-green-400" : "bg-red-500/10 border-red-500/30 text-red-400"
+          }`}>{msg.text}</div>
+        )}
+      </div>
+    </section>
   );
 }
