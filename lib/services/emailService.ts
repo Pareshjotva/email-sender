@@ -37,15 +37,20 @@ export async function sendEmail(opts: SendEmailOptions): Promise<{ provider: str
   }
 
   // SMTP fallback
+  const smtpPort = settings?.smtpPort || Number(process.env.SMTP_PORT) || 587;
+  const smtpPass = settings?.smtpPass ? decrypt(settings.smtpPass) : process.env.SMTP_PASS;
   const transporter = nodemailer.createTransport({
-    host: settings?.smtpHost || process.env.SMTP_HOST,
-    port: settings?.smtpPort || Number(process.env.SMTP_PORT),
+    host: settings?.smtpHost || process.env.SMTP_HOST || "smtp.gmail.com",
+    port: smtpPort,
+    secure: smtpPort === 465,
     auth: {
       user: settings?.smtpUser || process.env.SMTP_USER,
-      pass: settings?.smtpPass ? decrypt(settings.smtpPass) : process.env.SMTP_PASS,
+      pass: smtpPass,
     },
+    tls: { rejectUnauthorized: false },
   });
 
+  await transporter.verify();
   await transporter.sendMail({
     from: `${opts.senderName} <${opts.senderEmail}>`,
     to: opts.to,
