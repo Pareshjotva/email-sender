@@ -1,7 +1,7 @@
 import crypto from "crypto";
 import axios from "axios";
-import { TenantSettings } from "@/lib/models/TenantSettings";
-import { WebhookLog } from "@/lib/models/WebhookLog";
+import { TenantSettings } from "../models/TenantSettings";
+import { WebhookLog } from "../models/WebhookLog";
 
 export interface WebhookPayload {
   event: "email_sent" | "email_failed" | "email_open" | "email_clicked";
@@ -35,11 +35,11 @@ export async function triggerWebhook(payload: WebhookPayload, retryCount = 0): P
       timeout: 10000,
     });
     await WebhookLog.findByIdAndUpdate(log._id, { status: "success", statusCode: res.status, response: JSON.stringify(res.data) });
-  } catch (err: any) {
-    const statusCode = err.response?.status;
-    await WebhookLog.findByIdAndUpdate(log._id, { status: "failed", statusCode, response: err.message });
+  } catch (err) {
+    const statusCode = axios.isAxiosError(err) ? err.response?.status : undefined;
+    await WebhookLog.findByIdAndUpdate(log._id, { status: "failed", statusCode, response: err instanceof Error ? err.message : "Webhook failed" });
     if (retryCount < 3) {
-      setTimeout(() => triggerWebhook(payload, retryCount + 1), Math.pow(2, retryCount) * 5000);
+      setTimeout(() => triggerWebhook(payload, retryCount + 1).catch(console.error), Math.pow(2, retryCount) * 5000);
     }
   }
 }

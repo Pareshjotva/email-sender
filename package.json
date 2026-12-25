@@ -7,6 +7,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "smoke": "node --env-file=.env scripts/smoke.mjs",
+    "local": "node scripts/local.mjs",
+    "phone": "node scripts/phone.mjs",
     "worker": "ts-node --project tsconfig.worker.json -r dotenv/config worker/index.ts",
     "worker:build": "tsc --project tsconfig.worker.json",
     "worker:start": "node dist/worker/index.js"

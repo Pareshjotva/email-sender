@@ -17,7 +17,7 @@ export default function GoogleSheetsImport({ onClose, onImported }: { onClose: (
 
   useEffect(() => {
     setLoading(true);
-    axios.get("/api/google/sheets").then((r) => setFiles(r.data.files || [])).catch((e) => setError(e.response?.data?.error || "Google not connected")).finally(() => setLoading(false));
+    axios.get("/api/google/sheets").then((r) => setFiles(r.data.files || [])).catch((e) => setError((axios.isAxiosError(e) && e.response?.data?.error) || "Google not connected")).finally(() => setLoading(false));
   }, []);
 
   async function fetchSheet() {
@@ -30,7 +30,7 @@ export default function GoogleSheetsImport({ onClose, onImported }: { onClose: (
       setHeaders(data[0]); setRows(data.slice(1, 6));
       setMapping({ email: data[0].find((h) => h.toLowerCase().includes("email")) || "", name: data[0].find((h) => h.toLowerCase().includes("name")) || "" });
       setStep("preview");
-    } catch (e: any) { setError(e.response?.data?.error || "Failed to fetch sheet"); }
+    } catch (e) { setError((axios.isAxiosError(e) && e.response?.data?.error) || "Failed to fetch sheet"); }
     finally { setLoading(false); }
   }
 
@@ -55,12 +55,12 @@ export default function GoogleSheetsImport({ onClose, onImported }: { onClose: (
       }
       alert(`Imported ${imported} contacts`);
       onImported();
-    } catch (e: any) { setError(e.response?.data?.error || "Import failed"); }
+    } catch (e) { setError((axios.isAxiosError(e) && e.response?.data?.error) || "Import failed"); }
     finally { setLoading(false); }
   }
 
   return (
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+    <div role="dialog" aria-modal="true" className="modal-layer fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
       <div className="bg-gray-900 border border-gray-800 rounded-2xl w-full max-w-2xl">
         <div className="p-6 border-b border-gray-800">
           <h2 className="text-white font-semibold text-lg">Import from Google Sheets</h2>
@@ -114,7 +114,7 @@ export default function GoogleSheetsImport({ onClose, onImported }: { onClose: (
                   </tbody>
                 </table>
               </div>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-gray-300 mb-1.5">Email Column *</label>
                   <select value={mapping.email} onChange={(e) => setMapping({ ...mapping, email: e.target.value })}

@@ -7,16 +7,16 @@ import { Send, XCircle, Clock, MousePointerClick, Eye } from "lucide-react";
 interface Stats { sent: number; failed: number; pending: number; opened: number; clicked: number }
 interface Campaign { _id: string; name: string; sentCount: number; failedCount: number; totalContacts: number; status: string; createdAt: string }
 
-function StatCard({ label, value, icon: Icon, color }: { label: string; value: number; icon: any; color: string }) {
+function StatCard({ label, value, icon: Icon, color }: { label: string; value: number; icon: typeof Send; color: string }) {
   return (
-    <div className="bg-gray-900 border border-gray-800 rounded-xl p-6">
-      <div className="flex items-center justify-between mb-4">
+    <div className="bg-gray-900 border border-gray-800 rounded-xl p-4 sm:p-6">
+      <div className="flex items-center justify-between gap-1 mb-3">
         <span className="text-gray-400 text-sm">{label}</span>
-        <div className={`w-9 h-9 rounded-lg flex items-center justify-center ${color}`}>
+        <div className={`size-7 sm:size-9 shrink-0 rounded-lg flex items-center justify-center ${color}`}>
           <Icon className="w-4 h-4 text-white" />
         </div>
       </div>
-      <p className="text-3xl font-bold text-white">{value.toLocaleString()}</p>
+      <p className="text-2xl sm:text-3xl font-bold text-white">{value.toLocaleString()}</p>
     </div>
   );
 }
@@ -52,7 +52,7 @@ export default function DashboardPage() {
         <p className="text-gray-400 mt-1">Overview of your email campaigns</p>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3 [&>div:first-child]:max-md:col-span-2">
         <StatCard label="Emails Sent" value={stats.sent} icon={Send} color="bg-green-600" />
         <StatCard label="Failed" value={stats.failed} icon={XCircle} color="bg-red-600" />
         <StatCard label="Pending" value={stats.pending} icon={Clock} color="bg-yellow-600" />
@@ -60,14 +60,14 @@ export default function DashboardPage() {
         <StatCard label="Clicked" value={stats.clicked} icon={MousePointerClick} color="bg-purple-600" />
       </div>
 
-      <div className="bg-gray-900 border border-gray-800 rounded-xl p-6">
+      <div className="bg-gray-900 border border-gray-800 rounded-xl p-4 sm:p-6">
         <h2 className="text-white font-semibold mb-6">Campaign Performance</h2>
         {chartData.length > 0 ? (
           <ResponsiveContainer width="100%" height={280}>
             <BarChart data={chartData}>
               <CartesianGrid strokeDasharray="3 3" stroke="#1f2937" />
               <XAxis dataKey="name" stroke="#6b7280" tick={{ fontSize: 12 }} />
-              <YAxis stroke="#6b7280" tick={{ fontSize: 12 }} />
+              <YAxis width={32} stroke="#6b7280" tick={{ fontSize: 12 }} />
               <Tooltip contentStyle={{ backgroundColor: "#111827", border: "1px solid #374151", borderRadius: "8px", color: "#fff" }} />
               <Bar dataKey="sent" fill="#4f46e5" radius={[4, 4, 0, 0]} name="Sent" />
               <Bar dataKey="failed" fill="#ef4444" radius={[4, 4, 0, 0]} name="Failed" />
@@ -78,10 +78,10 @@ export default function DashboardPage() {
         )}
       </div>
 
-      <div className="bg-gray-900 border border-gray-800 rounded-xl p-6">
+      <div className="bg-gray-900 border border-gray-800 rounded-xl p-4 sm:p-6">
         <h2 className="text-white font-semibold mb-4">Recent Campaigns</h2>
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="record-table w-full text-sm">
             <thead>
               <tr className="text-gray-400 border-b border-gray-800">
                 <th className="text-left pb-3 font-medium">Name</th>
@@ -94,15 +94,15 @@ export default function DashboardPage() {
             <tbody className="divide-y divide-gray-800">
               {campaigns.map((c) => (
                 <tr key={c._id} className="text-gray-300">
-                  <td className="py-3 font-medium text-white">{c.name}</td>
-                  <td className="py-3">
+                  <td data-label="Name" className="py-3 font-medium text-white">{c.name}</td>
+                  <td data-label="Status" className="py-3">
                     <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${STATUS_COLORS[c.status] || "bg-gray-500/20 text-gray-400"}`}>
                       {c.status}
                     </span>
                   </td>
-                  <td className="py-3 text-right text-green-400">{c.sentCount}</td>
-                  <td className="py-3 text-right text-red-400">{c.failedCount}</td>
-                  <td className="py-3 text-right">{c.totalContacts}</td>
+                  <td data-label="Sent" className="py-3 text-right text-green-400">{c.sentCount}</td>
+                  <td data-label="Failed" className="py-3 text-right text-red-400">{c.failedCount}</td>
+                  <td data-label="Total" className="py-3 text-right">{c.totalContacts}</td>
                 </tr>
               ))}
               {campaigns.length === 0 && (

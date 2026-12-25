@@ -1,93 +1,52 @@
-import nodemailer from "nodemailer";
-import { TenantSettings } from "@/lib/models/TenantSettings";
-import { EmailLog } from "@/lib/models/EmailLog";
-import { Campaign } from "@/lib/models/Campaign";
-import { decrypt } from "@/lib/encryption";
+import { Campaign } from "../models/Campaign";
+import { EmailLog } from "../models/EmailLog";
+import { sendEmail } from "../services/emailService";
+import { triggerWebhook } from "../services/webhookService";
 
-export async function addEmailJob(data: {
-  tenantId: string;
-  campaignId: string;
-  contacts: { email: string; name?: string }[];
-  subject: string;
-  body: string;
-  senderName: string;
-  senderEmail: string;
-  scheduledAt?: Date;
-}) {
-  // Run in background, don't await
-  sendEmails(data).catch(console.error);
-}
+export async function processNextCampaign() {
+  // Only claim jobs with a saved snapshot. Never replay legacy campaigns.
+  const job = await Campaign.findOneAndUpdate({
+    "recipients.0": { $exists: true },
+    $or: [{ status: "queued" }, { status: "scheduled", scheduledAt: { $lte: new Date() } }],
+  }, { status: "sending", updatedAt: new Date() }, {
+    sort: { createdAt: 1 }, returnDocument: "after",
+  }).select("+recipients");
+  if (!job) return false;
 
-async function sendEmails(data: {
-  tenantId: string;
-  campaignId: string;
-  contacts: { email: string; name?: string }[];
-  subject: string;
-  body: string;
-  senderName: string;
-  senderEmail: string;
-}) {
-  const settings = await TenantSettings.findOne({ tenantId: data.tenantId });
-  const provider = settings?.emailProvider || "smtp";
-
-  const port = settings?.smtpPort || Number(process.env.SMTP_PORT) || 587;
-  const pass = settings?.smtpPass ? decrypt(settings.smtpPass) : process.env.SMTP_PASS;
-
-  const transporter = nodemailer.createTransport(
-    provider === "smtp"
-      ? {
-          host: settings?.smtpHost || process.env.SMTP_HOST || "smtp.gmail.com",
-          port,
-          secure: port === 465,
-          auth: {
-            user: settings?.smtpUser || process.env.SMTP_USER,
-            pass,
-          },
-          tls: { rejectUnauthorized: false },
-        }
-      : {
-          host: settings?.smtpHost || process.env.SMTP_HOST || "smtp.gmail.com",
-          port,
-          secure: port === 465,
-          auth: {
-            user: settings?.smtpUser || process.env.SMTP_USER,
-            pass,
-          },
-          tls: { rejectUnauthorized: false },
-        }
-  );
-
-  let sentCount = 0;
-  let failedCount = 0;
-
-  for (const contact of data.contacts) {
-    const html = data.body.replace(/{{name}}/gi, contact.name || contact.email);
-    try {
-      await transporter.sendMail({
-        from: `${data.senderName} <${data.senderEmail}>`,
-        to: contact.email,
-        subject: data.subject,
-        html,
-      });
-      await EmailLog.findOneAndUpdate(
-        { tenantId: data.tenantId, campaignId: data.campaignId, email: contact.email },
-        { status: "sent", provider, sentAt: new Date() },
-        { upsert: true }
-      );
-      sentCount++;
-    } catch (err: any) {
-      await EmailLog.findOneAndUpdate(
-        { tenantId: data.tenantId, campaignId: data.campaignId, email: contact.email },
-        { status: "failed", error: err.message, provider },
-        { upsert: true }
-      );
-      failedCount++;
+  const { tenantId, subject, senderName, senderEmail } = job;
+  const campaignId = String(job._id);
+  let sentCount = 0, failedCount = 0, previewCount = 0;
+  try {
+    for (const { email, name } of job.recipients) {
+      const text = (name || email).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+      const html = job.body.replace(/{{name}}/gi, () => text);
+      let provider, error;
+      try {
+        ({ provider } = await sendEmail({ tenantId, subject, senderName, senderEmail, to: email, html }));
+      } catch (err) {
+        error = err instanceof Error ? err.message : "Delivery failed";
+      }
+      const status = !provider ? "failed" : provider === "preview" ? "preview" : "sent";
+      if (status === "preview") previewCount++;
+      else if (status === "sent") sentCount++;
+      else failedCount++;
+      await EmailLog.create({ tenantId, campaignId, email, status, provider: provider ?? null,
+        error, sentAt: status === "sent" ? new Date() : undefined });
+      if (process.env.MAIL_MODE !== "preview") {
+        await triggerWebhook({ tenantId, campaignId, email, status, timestamp: new Date().toISOString(),
+          event: status === "sent" ? "email_sent" : "email_failed" }).catch(console.error);
+        await new Promise(resolve => setTimeout(resolve, 70));
+      }
     }
+    await Campaign.updateOne({ _id: job._id }, {
+      $set: { sentCount, failedCount, previewCount, updatedAt: new Date(),
+        status: failedCount ? "failed" : previewCount ? "preview" : "sent",
+        sentAt: sentCount ? new Date() : undefined },
+      $unset: { recipients: 1 },
+    });
+    return true;
+  } catch (error) {
+    await Campaign.updateOne({ _id: job._id }, { status: "failed", sentCount, failedCount, previewCount });
+    throw error;
   }
-
-  await Campaign.findByIdAndUpdate(data.campaignId, {
-    $inc: { sentCount, failedCount },
-    status: "sent",
-    sentAt: new Date(),
-  });
 }

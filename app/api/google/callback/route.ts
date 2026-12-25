@@ -9,7 +9,7 @@ import { encrypt } from "@/lib/encryption";
 export async function GET(req: NextRequest) {
   const session = await auth();
   if (!session?.user) return NextResponse.redirect(new URL("/login", req.url));
-  const tenantId = (session.user as any).tenantId;
+  const tenantId = session.user.tenantId;
 
   const code = req.nextUrl.searchParams.get("code");
   if (!code) return NextResponse.redirect(new URL("/settings?error=no_code", req.url));

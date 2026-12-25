@@ -24,3 +24,39 @@ body {
   background: white;
   color: #111827;
 }
+
+main { overflow-wrap: anywhere; }
+main input, main select { min-width: 0; max-width: 100%; }
+body:has(.modal-layer) { overflow: hidden; }
+.modal-layer > div { max-height: 92dvh; overflow-y: auto; overscroll-behavior: contain; }
+.ql-toolbar.ql-snow { background: #f3f4f6 !important; }
+
+@media (max-width: 1023px) {
+  html { scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
+  input, select, textarea, .ql-editor { font-size: 16px; }
+  button:not(.ql-toolbar button), main a.flex { min-height: 44px; min-width: 44px; }
+  button > svg:only-child { margin-inline: auto; }
+  .ql-toolbar.ql-snow button { width: 36px; height: 36px; }
+  .ql-toolbar.ql-snow .ql-formats { margin-right: 4px; }
+}
+@media (max-width: 639px) {
+  main .p-6 { padding: 1rem; }
+  .modal-layer { padding: .5rem; }
+  .modal-layer > div { max-height: calc(100dvh - 1rem); }
+  .modal-layer button { padding-inline: .75rem; }
+}
+@media (max-width: 767px), (min-width: 1024px) and (max-width: 1199px) {
+  .record-table, .record-table tbody, .record-table tr { display: block; }
+  .record-table thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .record-table tr { padding: .875rem; }
+  .record-table td[data-label] {
+    display: grid; grid-template-columns: 5.5rem minmax(0,1fr); align-items: center;
+    text-align: right; justify-items: end; padding: .3rem 0; gap: .5rem;
+    max-width: none; white-space: normal; color: #e5e7eb;
+  }
+  .record-table td[data-label]::before {
+    content: attr(data-label); justify-self: start; font: 500 .75rem/1.4 system-ui;
+    text-transform: none; color: #9ca3af;
+  }
+  .record-table td[colspan] { display: block; padding: 2rem .5rem; }
+}

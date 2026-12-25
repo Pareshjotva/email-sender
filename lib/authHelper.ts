@@ -4,7 +4,7 @@ import { NextResponse } from "next/server";
 export async function getTenantId(): Promise<string> {
   const session = await auth();
   if (!session?.user) throw new Error("Unauthorized");
-  return (session.user as any).tenantId;
+  return session.user.tenantId;
 }
 
 export async function requireAuth() {

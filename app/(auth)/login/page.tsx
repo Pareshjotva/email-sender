@@ -20,13 +20,13 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-950 flex items-center justify-center p-4">
+    <div className="min-h-dvh bg-gray-950 flex items-center justify-center p-4">
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
           <h1 className="text-3xl font-bold text-white">EmailSaaS</h1>
           <p className="text-gray-400 mt-2">Sign in to your account</p>
         </div>
-        <form onSubmit={handleSubmit} className="bg-gray-900 rounded-2xl p-8 space-y-5 border border-gray-800">
+        <form onSubmit={handleSubmit} className="bg-gray-900 rounded-2xl p-5 sm:p-8 space-y-5 border border-gray-800">
           {error && <div className="bg-red-500/10 border border-red-500/30 text-red-400 rounded-lg p-3 text-sm">{error}</div>}
           <div>
             <label className="block text-sm font-medium text-gray-300 mb-1.5">Email</label>

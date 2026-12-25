@@ -10,6 +10,6 @@
     "skipLibCheck": true,
     "resolveJsonModule": true
   },
-  "include": ["worker/**/*", "lib/**/*"],
+  "include": ["worker/**/*"],
   "exclude": ["node_modules", "app", ".next"]
 }

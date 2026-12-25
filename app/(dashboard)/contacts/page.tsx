@@ -32,7 +32,7 @@ export default function ContactsPage() {
   async function handleAdd() {
     setSaving(true);
     try { await axios.post("/api/contacts", form); setShowAdd(false); setForm({ email: "", name: "" }); load(); }
-    catch (err: any) { alert(err.response?.data?.error || "Failed"); }
+    catch (err) { alert((axios.isAxiosError(err) && err.response?.data?.error) || "Failed"); }
     finally { setSaving(false); }
   }
 
@@ -45,7 +45,7 @@ export default function ContactsPage() {
       const r = await axios.post("/api/contacts/import", fd);
       alert(`Imported ${r.data.imported}, skipped ${r.data.skipped}`);
       load();
-    } catch (err: any) { alert(err.response?.data?.error || "Import failed"); }
+    } catch (err) { alert((axios.isAxiosError(err) && err.response?.data?.error) || "Import failed"); }
     finally { setImporting(false); if (fileRef.current) fileRef.current.value = ""; }
   }
 
@@ -61,7 +61,7 @@ export default function ContactsPage() {
           <h1 className="text-2xl font-bold text-white">Contacts</h1>
           <p className="text-gray-400 mt-1">{total.toLocaleString()} total contacts</p>
         </div>
-        <div className="flex gap-2">
+        <div className="grid grid-cols-2 w-full sm:w-auto sm:flex gap-2 [&>button]:justify-center [&>button]:max-sm:px-1 [&>button:last-of-type]:col-span-2">
           <button onClick={() => setShowSheets(true)} className="flex items-center gap-2 bg-green-700 hover:bg-green-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors">
             <Sheet className="w-4 h-4" /> Google Sheets
           </button>
@@ -80,7 +80,7 @@ export default function ContactsPage() {
           <div className="flex justify-center py-16"><div className="w-8 h-8 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" /></div>
         ) : (
           <>
-            <table className="w-full text-sm">
+            <table className="record-table w-full text-sm">
               <thead className="border-b border-gray-800">
                 <tr className="text-gray-400">
                   <th className="text-left px-6 py-3 font-medium">Email</th>
@@ -93,16 +93,16 @@ export default function ContactsPage() {
               <tbody className="divide-y divide-gray-800">
                 {contacts.map((c) => (
                   <tr key={c._id} className="text-gray-300 hover:bg-gray-800/50">
-                    <td className="px-6 py-3 text-white font-medium">{c.email}</td>
-                    <td className="px-6 py-3">{c.name || "—"}</td>
-                    <td className="px-6 py-3 text-gray-500 text-xs">
+                    <td data-label="Email" className="px-6 py-3 text-white font-medium">{c.email}</td>
+                    <td data-label="Name" className="px-6 py-3">{c.name || "—"}</td>
+                    <td data-label="Custom Fields" className="px-6 py-3 text-gray-500 text-xs">
                       {c.customFields && Object.keys(c.customFields).length > 0
                         ? Object.entries(c.customFields).map(([k, v]) => `${k}: ${v}`).join(", ")
                         : "—"}
                     </td>
-                    <td className="px-6 py-3 text-gray-500">{new Date(c.createdAt).toLocaleDateString()}</td>
-                    <td className="px-6 py-3">
-                      <button onClick={() => handleDelete(c._id)} className="p-1.5 text-gray-500 hover:text-red-400 rounded transition-colors">
+                    <td data-label="Added" className="px-6 py-3 text-gray-500">{new Date(c.createdAt).toLocaleDateString()}</td>
+                    <td data-label="Actions" className="px-6 py-3">
+                      <button aria-label="Delete contact" onClick={() => handleDelete(c._id)} className="p-1.5 text-gray-500 hover:text-red-400 rounded transition-colors">
                         <Trash2 className="w-4 h-4" />
                       </button>
                     </td>
@@ -117,7 +117,7 @@ export default function ContactsPage() {
               </tbody>
             </table>
             {pages > 1 && (
-              <div className="flex items-center justify-between px-6 py-4 border-t border-gray-800">
+              <div className="flex items-center justify-between flex-wrap gap-2 px-3 sm:px-6 py-4 border-t border-gray-800">
                 <span className="text-gray-400 text-sm">Page {page} of {pages}</span>
                 <div className="flex gap-2">
                   <button disabled={page === 1} onClick={() => load(page - 1)} className="px-3 py-1.5 bg-gray-800 hover:bg-gray-700 disabled:opacity-40 text-white rounded text-sm transition-colors">Prev</button>
@@ -130,12 +130,12 @@ export default function ContactsPage() {
       </div>
 
       {showAdd && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+        <div role="dialog" aria-modal="true" className="modal-layer fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
           <div className="bg-gray-900 border border-gray-800 rounded-2xl w-full max-w-md p-6 space-y-4">
             <h2 className="text-white font-semibold text-lg">Add Contact</h2>
             <div>
               <label className="block text-sm font-medium text-gray-300 mb-1.5">Email *</label>
-              <input value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })}
+              <input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })}
                 className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2.5 text-white focus:outline-none focus:border-indigo-500" placeholder="user@example.com" />
             </div>
             <div>

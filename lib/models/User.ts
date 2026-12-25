@@ -9,4 +9,8 @@ const UserSchema = new Schema({
   createdAt: { type: Date, default: Date.now },
 });
 
+UserSchema.index({ tenantId: 1, role: 1 }, {
+  unique: true, partialFilterExpression: { role: "tenant_admin" },
+});
+
 export const User = mongoose.models.User || mongoose.model("User", UserSchema);

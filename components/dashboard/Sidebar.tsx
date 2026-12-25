@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { signOut, useSession } from "next-auth/react";
 import {
   LayoutDashboard, Send, Users, FileText, Settings,
-  Webhook, LogOut, Mail, ChevronRight,
+  LogOut, Mail, ChevronRight,
 } from "lucide-react";
 
 const nav = [
@@ -20,7 +20,8 @@ export default function Sidebar() {
   const { data: session } = useSession();
 
   return (
-    <aside className="w-64 bg-gray-900 border-r border-gray-800 flex flex-col h-screen sticky top-0">
+    <>
+    <aside className="hidden lg:flex shrink-0 w-64 bg-gray-900 border-r border-gray-800 flex-col h-dvh overflow-y-auto sticky top-0">
       <div className="p-6 border-b border-gray-800">
         <div className="flex items-center gap-2">
           <div className="w-8 h-8 bg-indigo-600 rounded-lg flex items-center justify-center">
@@ -31,7 +32,7 @@ export default function Sidebar() {
         {session?.user && (
           <div className="mt-3">
             <p className="text-gray-300 text-sm font-medium truncate">{session.user.name}</p>
-            <p className="text-gray-500 text-xs truncate">{(session.user as any).tenantId}</p>
+            <p className="text-gray-500 text-xs truncate">{session.user.tenantId}</p>
           </div>
         )}
       </div>
@@ -64,5 +65,23 @@ export default function Sidebar() {
         </button>
       </div>
     </aside>
+    <header className="lg:hidden flex items-center justify-between bg-gray-900 border-b border-gray-800 px-4 py-2">
+      <Link href="/dashboard" className="flex items-center gap-2 font-bold">
+        <Mail className="size-8 rounded-lg bg-indigo-600 p-1.5" /> EmailSaaS
+      </Link>
+      <button onClick={() => signOut({ callbackUrl: "/login" })} className="flex items-center gap-2 text-sm text-gray-300 px-2">
+        <LogOut size={16} /> Sign out
+      </button>
+    </header>
+    <nav aria-label="Main" className="lg:hidden fixed bottom-0 inset-x-0 z-40 grid grid-cols-5 bg-gray-900 border-t border-gray-800 pb-[env(safe-area-inset-bottom)]">
+      {nav.map(({ href, label, icon: Icon }) => (
+        <Link key={href} href={href} aria-current={pathname === href ? "page" : undefined}
+          className="flex flex-col items-center justify-center gap-1 py-2 text-[11px] text-gray-400 aria-[current=page]:text-indigo-300 aria-[current=page]:bg-indigo-500/10">
+          <Icon size={21} />
+          {label === "Dashboard" ? "Home" : label}
+        </Link>
+      ))}
+    </nav>
+    </>
   );
 }

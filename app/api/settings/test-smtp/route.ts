@@ -18,12 +18,13 @@ const schema = z.object({
 export async function POST(req: NextRequest) {
   const session = await auth();
   if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const tenantId = (session.user as any).tenantId;
+  const tenantId = session.user.tenantId;
 
   try {
     const body = await req.json();
     const data = schema.parse(body);
 
+    if (process.env.MAIL_MODE === "preview") return NextResponse.json({ error: "Local preview mode is enabled. SMTP is disabled." }, { status: 409 });
     await connectDB();
     const settings = await TenantSettings.findOne({ tenantId });
 
@@ -41,7 +42,7 @@ export async function POST(req: NextRequest) {
       port,
       secure: port === 465,
       auth: { user, pass },
-      tls: { rejectUnauthorized: false },
+
     });
 
     await transporter.verify();
@@ -54,7 +55,7 @@ export async function POST(req: NextRequest) {
     });
 
     return NextResponse.json({ success: true, message: `Test email sent to ${data.testEmail}` });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 400 });
+  } catch (err) {
+    return NextResponse.json({ error: err instanceof Error ? err.message : "Request failed" }, { status: 400 });
   }
 }

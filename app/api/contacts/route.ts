@@ -6,7 +6,7 @@ import { Contact } from "@/lib/models/Contact";
 import { auth } from "@/auth";
 
 const schema = z.object({
-  email: z.string().email(),
+  email: z.string().trim().toLowerCase().email(),
   name: z.string().optional(),
   customFields: z.record(z.string(), z.string()).optional(),
 });
@@ -14,7 +14,7 @@ const schema = z.object({
 export async function GET(req: NextRequest) {
   const session = await auth();
   if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const tenantId = (session.user as any).tenantId;
+  const tenantId = session.user.tenantId;
 
   const { searchParams } = new URL(req.url);
   const page = Number(searchParams.get("page") || 1);
@@ -31,7 +31,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const session = await auth();
   if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const tenantId = (session.user as any).tenantId;
+  const tenantId = session.user.tenantId;
 
   try {
     const body = await req.json();
@@ -41,10 +41,10 @@ export async function POST(req: NextRequest) {
     const contact = await Contact.findOneAndUpdate(
       { tenantId, email: data.email },
       { ...data, tenantId },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: "after" }
     );
     return NextResponse.json(contact, { status: 201 });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 400 });
+  } catch (err) {
+    return NextResponse.json({ error: err instanceof Error ? err.message : "Request failed" }, { status: 400 });
   }
 }

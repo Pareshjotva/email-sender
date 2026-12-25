@@ -1,19 +1,18 @@
 # EmailSaaS — Setup Guide
 
 ## Prerequisites
-- Node.js 18+
+- Node.js 22+
 - MongoDB Atlas account (or local MongoDB)
-- Redis (local or Upstash)
-- AWS account (for SES)
-- Google Cloud Console project (for Sheets integration)
+- Optional AWS account for SES
+- Optional Google Cloud Console project (for Sheets integration)
 
 ---
 
 ## 1. Installation
 
 ```bash
-cd emailsaas
-npm install
+cd email-sender
+npm ci
 cp .env.example .env
 ```
 
@@ -21,19 +20,33 @@ cp .env.example .env
 
 ## 2. Environment Variables
 
-Edit `.env` with your values:
+Copy the example only on first install. Generate a different secret for each blank key using this command. Keep the encryption key stable across restarts and back it up securely.
+
+    node -p "require('node:crypto').randomBytes(32).toString('hex')"
+
+Local preview requires MongoDB running on port 27017. Run these commands after configuring .env.
+
+    npm run build
+    npm run worker:build
+    npm run local
+
+Open http://localhost:3000/register and choose an unused company ID. Add a contact and queue a campaign. Preview messages are stored in .mail-preview as .eml files. Run npm run smoke in another terminal to verify the local installation with a temporary account. The test removes its MongoDB records and leaves preview files for inspection.
+
+Campaigns use a MongoDB recipient snapshot. Queued and scheduled campaigns survive a restart. If the worker stops mid-send, review the logs before manually recovering a sending campaign to avoid duplicate delivery. Keep preview and live databases separate. A live worker can deliver pending jobs in its database.
+
+
 
 | Variable | Description |
 |---|---|
-| `NEXTAUTH_SECRET` | Random 32+ char string (`openssl rand -base64 32`) |
+| `AUTH_SECRET` | Random 32+ char string (`openssl rand -base64 32`) |
 | `MONGODB_URI` | MongoDB Atlas connection string |
-| `REDIS_URL` | Redis URL (local: `redis://localhost:6379`, Upstash: `rediss://:pass@host:port`) |
+| MAIL_MODE | preview saves files locally. Set live only after configuring SMTP or SES and reviewing pending jobs. |
 | `AWS_REGION` | e.g. `us-east-1` |
 | `AWS_ACCESS_KEY_ID` | IAM user with SES permissions |
 | `AWS_SECRET_ACCESS_KEY` | IAM secret |
 | `GOOGLE_CLIENT_ID` | From Google Cloud Console |
 | `GOOGLE_CLIENT_SECRET` | From Google Cloud Console |
-| `ENCRYPTION_KEY` | Exactly 32 characters for AES encryption |
+| `ENCRYPTION_KEY` | Random secret for AES encryption |
 | `WEBHOOK_SECRET` | Any secret string for HMAC signing |
 
 ---
@@ -179,14 +192,9 @@ Add all environment variables in Vercel dashboard.
 ### Worker → Railway / Render / EC2
 The worker is a standalone Node.js process. Deploy separately and set the same environment variables.
 
-### Redis → Upstash
-1. Create account at [upstash.com](https://upstash.com)
-2. Create Redis database
-3. Copy `REDIS_URL` (starts with `rediss://`)
-
 ### MongoDB → Atlas
 1. Create cluster at [mongodb.com/atlas](https://mongodb.com/atlas)
-2. Whitelist your IP (or 0.0.0.0/0 for all)
+2. Allow only the required application and worker IPs
 3. Copy connection string to `MONGODB_URI`
 
 ---

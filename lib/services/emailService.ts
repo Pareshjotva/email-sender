@@ -1,7 +1,7 @@
 import { SESClient, SendEmailCommand } from "@aws-sdk/client-ses";
 import nodemailer from "nodemailer";
-import { TenantSettings } from "@/lib/models/TenantSettings";
-import { decrypt } from "@/lib/encryption";
+import { TenantSettings } from "../models/TenantSettings";
+import { decrypt } from "../encryption";
 
 interface SendEmailOptions {
   to: string;
@@ -13,6 +13,18 @@ interface SendEmailOptions {
 }
 
 export async function sendEmail(opts: SendEmailOptions): Promise<{ provider: string }> {
+  if (process.env.MAIL_MODE === "preview") {
+    const { mkdir, writeFile } = await import("node:fs/promises");
+    const { randomUUID } = await import("node:crypto");
+    const mail = await nodemailer.createTransport({ streamTransport: true, buffer: true }).sendMail({
+      from: { name: opts.senderName, address: opts.senderEmail },
+      to: opts.to, subject: opts.subject, html: opts.html,
+    });
+    await mkdir(".mail-preview", { recursive: true });
+    await writeFile(".mail-preview/" + randomUUID() + ".eml", mail.message);
+    return { provider: "preview" };
+  }
+  if (process.env.MAIL_MODE !== "live") throw new Error("Set MAIL_MODE to preview or live");
   const settings = await TenantSettings.findOne({ tenantId: opts.tenantId });
   const provider = settings?.emailProvider || "ses";
 
@@ -20,7 +32,7 @@ export async function sendEmail(opts: SendEmailOptions): Promise<{ provider: str
     const client = new SESClient({
       region: settings?.awsRegion || process.env.AWS_REGION!,
       credentials: {
-        accessKeyId: settings?.awsAccessKeyId ? decrypt(settings.awsAccessKeyId) : process.env.AWS_ACCESS_KEY_ID!,
+        accessKeyId: settings?.awsAccessKeyId ? settings.awsAccessKeyId : process.env.AWS_ACCESS_KEY_ID!,
         secretAccessKey: settings?.awsSecretAccessKey ? decrypt(settings.awsSecretAccessKey) : process.env.AWS_SECRET_ACCESS_KEY!,
       },
     });
@@ -47,10 +59,10 @@ export async function sendEmail(opts: SendEmailOptions): Promise<{ provider: str
       user: settings?.smtpUser || process.env.SMTP_USER,
       pass: smtpPass,
     },
-    tls: { rejectUnauthorized: false },
+
   });
 
-  await transporter.verify();
+
   await transporter.sendMail({
     from: `${opts.senderName} <${opts.senderEmail}>`,
     to: opts.to,

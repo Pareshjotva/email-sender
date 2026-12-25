@@ -7,7 +7,7 @@ import { auth } from "@/auth";
 export async function GET(req: NextRequest) {
   const session = await auth();
   if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const tenantId = (session.user as any).tenantId;
+  const tenantId = session.user.tenantId;
 
   const { searchParams } = new URL(req.url);
   const campaignId = searchParams.get("campaignId");
@@ -15,7 +15,7 @@ export async function GET(req: NextRequest) {
   const limit = Number(searchParams.get("limit") || 50);
 
   await connectDB();
-  const filter: any = { tenantId };
+  const filter: Record<string, string> = { tenantId };
   if (campaignId) filter.campaignId = campaignId;
 
   const [logs, total] = await Promise.all([

@@ -21,38 +21,42 @@ const schema = z.object({
   dailySendLimit: z.number().optional(),
 });
 
-export async function GET(req: NextRequest) {
+export async function GET() {
   const session = await auth();
   if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const tenantId = (session.user as any).tenantId;
+  const tenantId = session.user.tenantId;
 
   await connectDB();
-  const settings = await TenantSettings.findOne({ tenantId }).select("-awsSecretAccessKey -smtpPass -googleAccessToken -googleRefreshToken");
-  return NextResponse.json(settings || {});
+  const settings = await TenantSettings.findOne({ tenantId }).select("-awsAccessKeyId -webhookSecret -awsSecretAccessKey -smtpPass -googleAccessToken -googleRefreshToken");
+  const googleConnected = !!(await TenantSettings.exists({ tenantId, googleAccessToken: { $type: "string", $ne: "" } }));
+  return NextResponse.json({ ...settings?.toObject(), googleConnected });
 }
 
 export async function PUT(req: NextRequest) {
   const session = await auth();
   if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const tenantId = (session.user as any).tenantId;
+  const tenantId = session.user.tenantId;
 
   try {
     const body = await req.json();
     const data = schema.parse(body);
     await connectDB();
 
-    const update: any = { ...data, updatedAt: new Date() };
-    if (data.awsSecretAccessKey) update.awsSecretAccessKey = encrypt(data.awsSecretAccessKey);
-    if (data.smtpPass) update.smtpPass = encrypt(data.smtpPass);
+    const update: Record<string, unknown> = { ...data, updatedAt: new Date() };
+    for (const key of ["awsSecretAccessKey", "smtpPass", "webhookSecret"]) {
+      if (typeof update[key] !== "string" || !update[key]) delete update[key];
+      else if (key !== "webhookSecret") update[key] = encrypt(update[key]);
+    }
+    if (!data.awsAccessKeyId) delete update.awsAccessKeyId;
 
     const settings = await TenantSettings.findOneAndUpdate(
       { tenantId },
       { $set: update },
-      { upsert: true, new: true }
-    ).select("-awsSecretAccessKey -smtpPass -googleAccessToken -googleRefreshToken");
+      { upsert: true, returnDocument: "after" }
+    ).select("-awsAccessKeyId -webhookSecret -awsSecretAccessKey -smtpPass -googleAccessToken -googleRefreshToken");
 
     return NextResponse.json(settings);
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 400 });
+  } catch (err) {
+    return NextResponse.json({ error: err instanceof Error ? err.message : "Request failed" }, { status: 400 });
   }
 }

@@ -13,7 +13,7 @@ const schema = z.object({
 export async function GET() {
   const session = await auth();
   if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const tenantId = (session.user as any).tenantId;
+  const tenantId = session.user.tenantId;
   await connectDB();
   const emails = await SenderEmail.find({ tenantId }).sort({ createdAt: -1 });
   return NextResponse.json(emails);
@@ -22,21 +22,21 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   const session = await auth();
   if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const tenantId = (session.user as any).tenantId;
+  const tenantId = session.user.tenantId;
   try {
     const data = schema.parse(await req.json());
     await connectDB();
     const sender = await SenderEmail.create({ ...data, tenantId });
     return NextResponse.json(sender, { status: 201 });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 400 });
+  } catch (err) {
+    return NextResponse.json({ error: err instanceof Error ? err.message : "Request failed" }, { status: 400 });
   }
 }
 
 export async function DELETE(req: NextRequest) {
   const session = await auth();
   if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const tenantId = (session.user as any).tenantId;
+  const tenantId = session.user.tenantId;
   const { id } = await req.json();
   await connectDB();
   await SenderEmail.findOneAndDelete({ _id: id, tenantId });

@@ -6,17 +6,17 @@ export const authConfig: NextAuthConfig = {
   callbacks: {
     jwt({ token, user }) {
       if (user) {
-        token.role = (user as any).role;
-        token.tenantId = (user as any).tenantId;
-        token.id = (user as any).id;
+        token.role = user.role;
+        token.tenantId = user.tenantId;
+        token.id = user.id!;
       }
       return token;
     },
     session({ session, token }) {
       if (session.user) {
-        (session.user as any).role = token.role;
-        (session.user as any).tenantId = token.tenantId;
-        (session.user as any).id = token.id;
+        session.user.role = String(token.role);
+        session.user.tenantId = String(token.tenantId);
+        session.user.id = String(token.id);
       }
       return session;
     },

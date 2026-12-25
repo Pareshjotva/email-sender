@@ -7,7 +7,7 @@ import { auth } from "@/auth";
 export async function GET(req: NextRequest) {
   const session = await auth();
   if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const tenantId = (session.user as any).tenantId;
+  const tenantId = session.user.tenantId;
 
   const { searchParams } = new URL(req.url);
   const page = Number(searchParams.get("page") || 1);

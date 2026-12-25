@@ -17,7 +17,7 @@ const schema = z.object({
 export async function GET(_: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await auth();
   if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const tenantId = (session.user as any).tenantId;
+  const tenantId = session.user.tenantId;
   const { id } = await params;
 
   await connectDB();
@@ -29,7 +29,7 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await auth();
   if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const tenantId = (session.user as any).tenantId;
+  const tenantId = session.user.tenantId;
   const { id } = await params;
 
   try {
@@ -40,22 +40,23 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     const campaign = await Campaign.findOneAndUpdate(
       { _id: id, tenantId, status: "draft" },
       { ...data, updatedAt: new Date() },
-      { new: true }
+      { returnDocument: "after" }
     );
     if (!campaign) return NextResponse.json({ error: "Not found or not editable" }, { status: 404 });
     return NextResponse.json(campaign);
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 400 });
+  } catch (err) {
+    return NextResponse.json({ error: err instanceof Error ? err.message : "Request failed" }, { status: 400 });
   }
 }
 
 export async function DELETE(_: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await auth();
   if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const tenantId = (session.user as any).tenantId;
+  const tenantId = session.user.tenantId;
   const { id } = await params;
 
   await connectDB();
-  await Campaign.findOneAndDelete({ _id: id, tenantId });
+  const removed = await Campaign.findOneAndDelete({ _id: id, tenantId, status: { $ne: "sending" } });
+  if (!removed) return NextResponse.json({ error: "Unavailable or already sending" }, { status: 409 });
   return NextResponse.json({ success: true });
 }
