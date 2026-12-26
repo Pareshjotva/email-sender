@@ -21,6 +21,7 @@ const STATUS_COLORS: Record<string, string> = {
 };
 
 interface SenderEmail { _id: string; name: string; email: string; }
+interface EmailTemplate { _id: string; name: string; subject: string; body: string; }
 
 const EMPTY = { name: "", subject: "", body: "", senderName: "", senderEmail: "", scheduledAt: "" };
 
@@ -33,9 +34,13 @@ export default function CampaignsPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [senderEmails, setSenderEmails] = useState<SenderEmail[]>([]);
+  const [htmlMode, setHtmlMode] = useState(false);
+  const [templates, setTemplates] = useState<EmailTemplate[]>([]);
+  const [selectedTemplate, setSelectedTemplate] = useState("");
 
   useEffect(() => {
     axios.get("/api/sender-emails").then((r) => setSenderEmails(r.data));
+    axios.get("/api/templates").then((r) => setTemplates(r.data));
   }, []);
 
   const load = () => axios.get("/api/campaigns").then((r) => setCampaigns(r.data)).finally(() => setLoading(false));
@@ -47,10 +52,12 @@ export default function CampaignsPage() {
     return () => clearInterval(timer);
   }, [campaigns]);
 
-  function openCreate() { setForm(EMPTY); setEditId(null); setError(""); setShowModal(true); }
+  function openCreate() {
+    setForm(EMPTY); setEditId(null); setError(""); setHtmlMode(false); setSelectedTemplate(""); setShowModal(true);
+  }
   function openEdit(c: Campaign) {
     setForm({ name: c.name, subject: c.subject, body: c.body, senderName: c.senderName, senderEmail: c.senderEmail, scheduledAt: c.scheduledAt || "" });
-    setEditId(c._id); setError(""); setShowModal(true);
+    setEditId(c._id); setError(""); setHtmlMode(false); setSelectedTemplate(""); setShowModal(true);
   }
 
   async function handleSave() {
@@ -69,6 +76,48 @@ export default function CampaignsPage() {
     if (!confirm("Delete this campaign?")) return;
     await axios.delete(`/api/campaigns/${id}`);
     load();
+  }
+
+  async function handleSaveTemplate() {
+    if (!form.body.trim()) {
+      setError("Add email body before saving a template");
+      return;
+    }
+    if (!form.subject.trim()) {
+      setError("Add a subject before saving a template");
+      return;
+    }
+    const name = window.prompt("Template name");
+    if (!name?.trim()) return;
+    try {
+      const { data } = await axios.post("/api/templates", {
+        name: name.trim(),
+        subject: form.subject,
+        body: form.body,
+      });
+      setTemplates((current) => [data, ...current.filter((template) => template._id !== data._id)]);
+      setSelectedTemplate(data._id);
+      setError("");
+    } catch (err) {
+      setError((axios.isAxiosError(err) && err.response?.data?.error) || "Failed to save template");
+    }
+  }
+
+  async function handleDeleteTemplate() {
+    if (!selectedTemplate || !window.confirm("Delete this template?")) return;
+    try {
+      await axios.delete(`/api/templates/${selectedTemplate}`);
+      setTemplates((current) => current.filter((template) => template._id !== selectedTemplate));
+      setSelectedTemplate("");
+    } catch (err) {
+      setError((axios.isAxiosError(err) && err.response?.data?.error) || "Failed to delete template");
+    }
+  }
+
+  function applyTemplate(id: string) {
+    setSelectedTemplate(id);
+    const template = templates.find((item) => item._id === id);
+    if (template) setForm((current) => ({ ...current, subject: template.subject, body: template.body }));
   }
 
   return (
@@ -138,8 +187,6 @@ export default function CampaignsPage() {
               {[
                 { label: "Campaign Name", key: "name", placeholder: "Summer Sale 2024" },
                 { label: "Subject Line", key: "subject", placeholder: "Don't miss our biggest sale!" },
-                { label: "Campaign Name", key: "name", placeholder: "Summer Sale 2024" },
-                { label: "Subject Line", key: "subject", placeholder: "Don't miss our biggest sale!" },
               ].map(({ label, key, placeholder }) => (
                 <div key={key}>
                   <label className="block text-sm font-medium text-gray-300 mb-1.5">{label}</label>
@@ -186,16 +233,49 @@ export default function CampaignsPage() {
                   className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2.5 text-white focus:outline-none focus:border-indigo-500"
                 />
               </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-300 mb-1.5">Email Body</label>
-                <div className="rounded-lg overflow-hidden border border-gray-700">
-                  <ReactQuill
-                    theme="snow" value={form.body}
-                    onChange={(v) => setForm({ ...form, body: v })}
-                    className="bg-white text-gray-900"
-                    style={{ minHeight: "200px" }}
-                  />
+              <div className="rounded-lg border border-gray-700 p-4 space-y-3">
+                <div className="flex items-center justify-between gap-3">
+                  <label className="text-sm font-medium text-gray-300">Email Templates</label>
+                  <button type="button" onClick={handleSaveTemplate}
+                    className="text-xs text-indigo-400 hover:text-indigo-300 transition-colors">
+                    Save as Template
+                  </button>
                 </div>
+                <div className="flex gap-2">
+                  <select value={selectedTemplate} onChange={(e) => applyTemplate(e.target.value)}
+                    className="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm">
+                    <option value="">-- Select template --</option>
+                    {templates.map((template) => <option key={template._id} value={template._id}>{template.name}</option>)}
+                  </select>
+                  <button type="button" onClick={handleDeleteTemplate} disabled={!selectedTemplate}
+                    className="px-3 py-2 text-red-400 hover:text-red-300 disabled:opacity-40 text-sm">
+                    Delete
+                  </button>
+                </div>
+              </div>
+              <div>
+                <div className="flex items-center justify-between gap-3 mb-1.5">
+                  <label className="block text-sm font-medium text-gray-300">Email Body</label>
+                  <button type="button" onClick={() => setHtmlMode((enabled) => !enabled)}
+                    className="text-xs text-indigo-400 hover:text-indigo-300 transition-colors">
+                    {htmlMode ? "Rich Text" : "HTML Source"}
+                  </button>
+                </div>
+                <div className="rounded-lg overflow-hidden border border-gray-700">
+                  {htmlMode ? (
+                    <textarea value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })}
+                      placeholder="<p>Your HTML email...</p>"
+                      className="w-full min-h-52 bg-gray-950 text-green-300 font-mono text-sm p-4 focus:outline-none resize-y" />
+                  ) : (
+                    <ReactQuill
+                      theme="snow" value={form.body}
+                      onChange={(v) => setForm({ ...form, body: v })}
+                      className="bg-white text-gray-900"
+                      style={{ minHeight: "200px" }}
+                    />
+                  )}
+                </div>
+                {htmlMode && <p className="text-xs text-gray-500 mt-1.5">Paste complete HTML. Use {"{{name}}"} for the recipient name.</p>}
               </div>
             </div>
             <div className="p-6 border-t border-gray-800 flex flex-wrap gap-2 justify-end">
